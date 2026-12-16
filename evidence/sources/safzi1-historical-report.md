@@ -56,10 +56,10 @@ abl_payload.bin @0x04     →  Firmware Volume UEFI (assinatura "_FVH" em +0x28)
 
 O FV é **custom da Samsung** (tipos de arquivo não-FFS padrão), então os módulos foram recortados diretamente pelos cabeçalhos **PE32+ (`MZ`/`PE\0\0`, machine `0xAA64` = AArch64)**. Foram encontrados 5 módulos; os dois relevantes:
 
-| Módulo recortado | Base no FV | ImageBase | `.text` | Identidade (por strings) |
-|---|---:|---:|---:|---|
-| `mod_000000a8.pe` | `0x000a8` | 0 | `0xCE000` | **OdinApp.efi** (`OdinMain`, `EM_CMD_*`, Odin/Download) |
-| `mod_001230e4.pe` | `0x1230e4` | 0 | `0x141000` | **LinuxLoader.efi** (`draw_qrcode`, `display_otp_mode`, `BarCodeInitData`, `fastboot`, `EM_CMD_*`) |
+| Módulo recortado   |   Base no FV | ImageBase |    `.text` | Identidade (por strings)                                                                                           |
+| ------------------- | -----------: | --------: | -----------: | ------------------------------------------------------------------------------------------------------------------ |
+| `mod_000000a8.pe` |  `0x000a8` |         0 |  `0xCE000` | **OdinApp.efi** (`OdinMain`, `EM_CMD_*`, Odin/Download)                                                  |
+| `mod_001230e4.pe` | `0x1230e4` |         0 | `0x141000` | **LinuxLoader.efi** (`draw_qrcode`, `display_otp_mode`, `BarCodeInitData`, `fastboot`, `EM_CMD_*`) |
 
 > Como `ImageBase = 0`, **RVA = VA** nestes módulos, o que torna triviais as referências `adrp`/`add`. Todos os endereços neste relatório são RVAs dentro do respectivo módulo.
 
@@ -86,18 +86,18 @@ vaultkeeper.mbn (TA vk)  72b7c0e5b525c782cee8e241d8a71de87c61dfbed3e1040acedf3ce
 
 Todas as strings do subsistema estão no **LinuxLoader.efi** (`mod_001230e4.pe`). O cluster de funções fica em `~0xD4CE0 – 0xD7xxx`:
 
-| RVA | Nome (recuperado/atribuído) | Papel |
-|---:|---|---|
-| `0x70650` | *download/maintenance handler* | Entrada do modo; chama `BLInitToken`, o gate OTP e segue para o Odin |
-| `0xd6700` | `otp_gate` (wrapper) | Gate de autorização antes de `check_otp_input` |
-| `0xd5f28` | **`check_otp_input`** | **Orquestrador**: monta SI, codifica QR, laço de teclas, verifica OTP |
-| `0xd4ce0` | **`make_si`** | Coleta identidade do aparelho + **NONCE** → blob "System Information" |
-| `0xd5950` | **`draw_qrcode`** | Renderiza a matriz QR já calculada no framebuffer |
-| `0xd5d40` | **`display_otp_mode`** | Desenha o menu de entrada e a string digitada |
-| `0xd8460` | `get_did` | Monta o Device-ID a partir de fuses |
-| `0xa5f20` | `hmac` | HMAC (init md, key, update, final) — base do HOTP |
-| `0xf7f38`→`0xf6d54` | `qrcode_encode` | Codificador QR (estilo *qrcodegen*) |
-| `0x5cd50` | `BarCodeInitData` | Monta o código de barras de serial (DeviceID) — caminho correlato |
+|                      RVA | Nome (recuperado/atribuído)     | Papel                                                                        |
+| -----------------------: | -------------------------------- | ---------------------------------------------------------------------------- |
+|              `0x70650` | *download/maintenance handler* | Entrada do modo; chama `BLInitToken`, o gate OTP e segue para o Odin       |
+|              `0xd6700` | `otp_gate` (wrapper)           | Gate de autorização antes de `check_otp_input`                           |
+|              `0xd5f28` | **`check_otp_input`**    | **Orquestrador**: monta SI, codifica QR, laço de teclas, verifica OTP |
+|              `0xd4ce0` | **`make_si`**            | Coleta identidade do aparelho + **NONCE** → blob "System Information" |
+|              `0xd5950` | **`draw_qrcode`**        | Renderiza a matriz QR já calculada no framebuffer                           |
+|              `0xd5d40` | **`display_otp_mode`**   | Desenha o menu de entrada e a string digitada                                |
+|              `0xd8460` | `get_did`                      | Monta o Device-ID a partir de fuses                                          |
+|              `0xa5f20` | `hmac`                         | HMAC (init md, key, update, final) — base do HOTP                           |
+| `0xf7f38`→`0xf6d54` | `qrcode_encode`                | Codificador QR (estilo *qrcodegen*)                                        |
+|              `0x5cd50` | `BarCodeInitData`              | Monta o código de barras de serial (DeviceID) — caminho correlato          |
 
 Call graph observado:
 
@@ -145,17 +145,17 @@ Assim, a contagem é um fato extraído byte a byte do SAFZI1. Ela não é consum
 
 `make_si` (`0xd4ce0`) constrói um **dicionário de pares chave→valor** em pilha (uma tabela de ponteiros em `sp+0xA0…0xD8`, cada entrada apontando para um buffer de valor). É o núcleo do que vira o QR. Campos observados, com as strings de log que os identificam:
 
-| Campo | Constante/Fonte no binário | Como é obtido |
-|---|---|---|
-| **model name** | `"SM-S918B"` (`0x114c18`) | constante; validado por tamanho (9–?) |
-| **binary version** | `"S918BXXSAFZI1"` (`0x1136e6`) | constante do build |
-| **code** | `"10004"` (`0x116ad9`) | constante (tipo/categoria do SI) |
-| **sw_version** | log `"%a: get sw_version"` (`0xfbfd7`) | consulta runtime |
-| **pid** | log `"%a: get pid"` (`0xf98e0`) | consulta runtime |
-| **UN** (unique number/serial) | log `"%a: get UN"` (`0xf98ed`) | consulta runtime |
-| **DID** (Device-ID) | log `"%a: get DID"` (`0xffb58`); `get_did` `0xd8460` | fuses (ver §4.1) |
-| **IMEI** | log `"%a: get IMEI"` (`0x1032b1`) | consulta runtime |
-| **NONCE** (32 bytes) | log `"%a: get NONCE"` (`0x10f6fd`) | **protocolo UEFI → TA vk** (ver §4.2) |
+| Campo                               | Constante/Fonte no binário                                  | Como é obtido                                |
+| ----------------------------------- | ------------------------------------------------------------ | --------------------------------------------- |
+| **model name**                | `"SM-S918B"` (`0x114c18`)                                | constante; validado por tamanho (9–?)        |
+| **binary version**            | `"S918BXXSAFZI1"` (`0x1136e6`)                           | constante do build                            |
+| **code**                      | `"10004"` (`0x116ad9`)                                   | constante (tipo/categoria do SI)              |
+| **sw_version**                | log `"%a: get sw_version"` (`0xfbfd7`)                   | consulta runtime                              |
+| **pid**                       | log `"%a: get pid"` (`0xf98e0`)                          | consulta runtime                              |
+| **UN** (unique number/serial) | log `"%a: get UN"` (`0xf98ed`)                           | consulta runtime                              |
+| **DID** (Device-ID)           | log `"%a: get DID"` (`0xffb58`); `get_did` `0xd8460` | fuses (ver §4.1)                             |
+| **IMEI**                      | log `"%a: get IMEI"` (`0x1032b1`)                        | consulta runtime                              |
+| **NONCE** (32 bytes)          | log `"%a: get NONCE"` (`0x10f6fd`)                       | **protocolo UEFI → TA vk** (ver §4.2) |
 
 Cada valor é copiado com um helper de cópia segura (`0x5a80`, tipo `AsciiStrnCpyS`/`strlcpy`), e cada chave é resolvida por um `si_get`/lookup (`0x4f90`) contra um *handle* de container (`0x119417`). Há verificação de **MAX LENGTH ERROR** (`0xf98f9`) e de buffers *all-zero* (ex.: "get IMEI" não deve ser nulo).
 
@@ -199,6 +199,7 @@ ldr  x8,[x0,#8] ; blr x8                     ; iface->GetNonce(sub-GUID, 32, buf
 O nonce de **32 bytes** é lido e verificado contra *all-zero*. Essa é a materialização, no bootloader, do comando **`[CMD:GET_NONCE]`** do TA `vk`, que mantém nonces nomeados por domínio (`dmc_nonce`, `drk_nonce`, `aasa_nonce`, …) **persistidos em RPMB** (`vkqsee_read_nonce`/`vkqsee_write_nonce`). O nonce impede replay: muda a cada sessão de desafio.
 
 GUIDs relevantes (em `.data` do LinuxLoader):
+
 ```
 0x141ba0 = 3152bca5-eade-433d-862e-c01cdc291f44   (protocolo EM/VaultKeeper)
 0x141aa0 = e43176d7-b6e8-4827-b784-7ffdc4b68561   (seletor/serviço de nonce)
@@ -310,6 +311,7 @@ else
 ```
 
 Evidências decisivas:
+
 - **`and w, w, #0xf`** sobre o último byte do MAC = *offset* da truncação dinâmica (assinatura inequívoca de HOTP).
 - **`& 0x7F` no byte alto** = mascaramento do bit de sinal (31 bits), exatamente como RFC 4226.
 - **Módulo 10⁸** (`w10 = 0x05F5E100 = 100 000 000`) implementado por multiplicação recíproca (`0x55E63B89`, `lsr #57`) + `msub` → **8 dígitos**.
@@ -397,19 +399,19 @@ A OTP de 8 dígitos (HOTP) é o fator "humano/offline" leve desse ecossistema; o
 
 ## 11. Matriz de confiança das conclusões
 
-| Afirmação | Estado | Evidência |
-|---|---|---|
-| Código do QR/OTP está no `LinuxLoader.efi` | **Confirmado** | strings + xrefs em `mod_001230e4.pe` |
-| `make_si` monta identidade {sw_version, pid, UN, model, DID, IMEI, NONCE} | **Confirmado** | disassembly `0xd4ce0`; strings `%a: get …` |
-| NONCE de 32 bytes vem do TA `vk` (GET_NONCE, RPMB) | **Confirmado** | protocolo `0xd5338`; strings TA `[CMD:GET_NONCE]`, `dmc_nonce` |
-| DID derivado de eFuses | **Confirmado** | `get_did 0xd8460` + `%02x%04x%08x%01x%01x` |
-| QR é renderizado por `draw_qrcode` a partir de matriz qrcodegen, ECC alto | **Confirmado** | `0xd5950`, `0xf7f38→0xf6d54`, `qrcode.size` |
-| Menu de entrada = DONE/BACKSPACE/POWEROFF/0–9, Vol move, Power seleciona | **Confirmado** | tabela `0x1ac668`; strings de UI; laço de teclas |
-| OTP é HOTP (RFC 4226) de **8 dígitos** | **Confirmado** | truncação `&0xf`/`&0x7f`, `% 1e8`, `"%08d"`, `hmac 0xa5f20` |
-| Segredo reside no TEE; anti-replay por fuse/nonce | **Confirmado (TA)** | `[CMD:GENERATE_HOTP_CODE]`, `blow OTP fuse`, `check OTP value` |
-| Relação com lockdown D2/DMC | **Confirmado** | consistente com `D2Vault-Research` (DevAuthInfo, `vk`) |
-| Contagem exata 8/5/9 do combo | **Confirmado** | tabela de 22 palavras em `0x1ac6d0`: `0x81×8`, `0x82×5`, `0x81×9` |
-| Chave HMAC = nonce vs. segredo derivado (ordem exata dos args) | **Plausível** | estrutura HOTP certa; mapeamento fino de args parcial |
+| Afirmação                                                                  | Estado                    | Evidência                                                                   |
+| ---------------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------- |
+| Código do QR/OTP está no `LinuxLoader.efi`                               | **Confirmado**      | strings + xrefs em `mod_001230e4.pe`                                       |
+| `make_si` monta identidade {sw_version, pid, UN, model, DID, IMEI, NONCE}  | **Confirmado**      | disassembly `0xd4ce0`; strings `%a: get …`                              |
+| NONCE de 32 bytes vem do TA `vk` (GET_NONCE, RPMB)                         | **Confirmado**      | protocolo `0xd5338`; strings TA `[CMD:GET_NONCE]`, `dmc_nonce`         |
+| DID derivado de eFuses                                                       | **Confirmado**      | `get_did 0xd8460` + `%02x%04x%08x%01x%01x`                               |
+| QR é renderizado por `draw_qrcode` a partir de matriz qrcodegen, ECC alto | **Confirmado**      | `0xd5950`, `0xf7f38→0xf6d54`, `qrcode.size`                           |
+| Menu de entrada = DONE/BACKSPACE/POWEROFF/0–9, Vol move, Power seleciona    | **Confirmado**      | tabela `0x1ac668`; strings de UI; laço de teclas                          |
+| OTP é HOTP (RFC 4226) de **8 dígitos**                               | **Confirmado**      | truncação `&0xf`/`&0x7f`, `% 1e8`, `"%08d"`, `hmac 0xa5f20`      |
+| Segredo reside no TEE; anti-replay por fuse/nonce                            | **Confirmado (TA)** | `[CMD:GENERATE_HOTP_CODE]`, `blow OTP fuse`, `check OTP value`         |
+| Relação com lockdown D2/DMC                                                | **Confirmado**      | consistente com `D2Vault-Research` (DevAuthInfo, `vk`)                   |
+| Contagem exata 8/5/9 do combo                                                | **Confirmado**      | tabela de 22 palavras em `0x1ac6d0`: `0x81×8`, `0x82×5`, `0x81×9` |
+| Chave HMAC = nonce vs. segredo derivado (ordem exata dos args)               | **Plausível**      | estrutura HOTP certa; mapeamento fino de args parcial                        |
 
 ---
 

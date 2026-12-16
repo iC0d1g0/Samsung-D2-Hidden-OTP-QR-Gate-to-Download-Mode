@@ -9,6 +9,8 @@ from lab_ui.state import AppState
 from lab_ui.ui.assistant_panel import AssistantPanel
 from lab_ui.ui.placeholders import PlaceholderPanel
 from lab_ui.ui.qr_panel import QrPanel
+from lab_ui.ui.key_panel import KeyPanel
+from lab_ui.ui.odin_panel import OdinPanel
 
 
 class MainWindow(ttk.Frame):
@@ -21,10 +23,10 @@ class MainWindow(ttk.Frame):
         self._build()
         self.logger = install_text_logger(self.console_text, name="lab_ui")
         log_banner(self.logger)
-        self.logger.info("Fase 2 cargada: asistente + lector QR + consola. Pestañas 3-6 son placeholders.")
+        self.logger.info("Fase 4 cargada: asistente + QR + clave/OTP + extracción Odin/firmware. Pestañas 5-6 son placeholders.")
 
     def _build(self) -> None:
-        self.root.title("D2 QR/OTP — Herramienta de laboratorio (fase 2)")
+        self.root.title("D2 QR/OTP — Herramienta de laboratorio (fase 4)")
         self.root.geometry("1280x820")
         self.root.minsize(980, 680)
 
@@ -56,27 +58,19 @@ class MainWindow(ttk.Frame):
         ttk.Button(btns, text="Copiar", command=self._copy_console).pack(fill="x", pady=(0, 4))
         ttk.Button(btns, text="Guardar", command=self._save_console).pack(fill="x")
 
-        # Tabs (phase 2 implements assistant + QR reader)
+        # Tabs (phase 3 implements assistant + QR reader + key/OTP)
         self.assistant = AssistantPanel(self.notebook, logger=logging.getLogger("lab_ui"))
         self.notebook.add(self.assistant, text="1. Asistente (QR)")
 
         self.qr_panel = QrPanel(self.notebook, logger=logging.getLogger("lab_ui"), state=self.state)
         self.notebook.add(self.qr_panel, text="2. Lector QR")
 
-        self.notebook.add(PlaceholderPanel(
-            self.notebook,
-            "3. Clave privada + validar contra QR",
-            "Cargará una llave privada (PEM/DER), mostrará su huella y descifrará/derivará el OTP "
-            "usando el núcleo de tools/d2_qr_decode.py. Sin llave privada correspondiente no es posible "
-            "descifrar un QR real."
-        ), text="3. Clave privada")
+        self.key_panel = KeyPanel(self.notebook, logger=logging.getLogger("lab_ui"), state=self.state,
+                                  on_qr_loaded=self._on_demo_qr_loaded)
+        self.notebook.add(self.key_panel, text="3. Clave privada / OTP")
 
-        self.notebook.add(PlaceholderPanel(
-            self.notebook,
-            "4. Iniciar Odin (externo)",
-            "Lanzador opcional de una herramienta externa configurada por el usuario, con confirmación "
-            "y registro en log. No automatiza bypass/desbloqueo."
-        ), text="4. Odin")
+        self.odin_panel = OdinPanel(self.notebook, logger=logging.getLogger("lab_ui"), state=self.state)
+        self.notebook.add(self.odin_panel, text="4. Odin / Firmware")
 
         self.notebook.add(PlaceholderPanel(
             self.notebook,
@@ -115,3 +109,11 @@ class MainWindow(ttk.Frame):
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(content)
         logging.getLogger("lab_ui").info("Consola guardada en: %s", path)
+
+    def _on_demo_qr_loaded(self, text: str, source: str, info: dict) -> None:
+        # Demo generated a synthetic QR: reflect it in the QR panel for visibility.
+        try:
+            self.qr_panel._set_qr_text(text)
+            self.qr_panel.inspect_current(source=source)
+        except Exception as exc:
+            logging.getLogger("lab_ui").warning("No se pudo reflejar QR demo en panel QR: %s", exc)

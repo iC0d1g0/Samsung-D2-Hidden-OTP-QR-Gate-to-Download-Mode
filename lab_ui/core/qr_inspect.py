@@ -14,6 +14,8 @@ def _load_tool():
     if spec is None or spec.loader is None:
         raise ImportError(f"No se pudo cargar el inspector: {_TOOL}")
     mod = module_from_spec(spec)
+    import sys as _sys
+    _sys.modules[spec.name] = mod
     spec.loader.exec_module(mod)
     return mod
 
