@@ -1,0 +1,3 @@
+# GUI/lab (fase 2+)
+-r requirements.txt
+opencv-python

@@ -5,23 +5,26 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 
 from lab_ui.logging_bus import install_text_logger, log_banner
+from lab_ui.state import AppState
 from lab_ui.ui.assistant_panel import AssistantPanel
 from lab_ui.ui.placeholders import PlaceholderPanel
+from lab_ui.ui.qr_panel import QrPanel
 
 
 class MainWindow(ttk.Frame):
     def __init__(self, root: tk.Tk):
         super().__init__(root)
         self.root = root
+        self.state = AppState()
         self.pack(fill="both", expand=True)
 
         self._build()
         self.logger = install_text_logger(self.console_text, name="lab_ui")
         log_banner(self.logger)
-        self.logger.info("Fase 1 cargada: asistente + consola. Pestañas 2-6 son placeholders.")
+        self.logger.info("Fase 2 cargada: asistente + lector QR + consola. Pestañas 3-6 son placeholders.")
 
     def _build(self) -> None:
-        self.root.title("D2 QR/OTP — Herramienta de laboratorio (fase 1)")
+        self.root.title("D2 QR/OTP — Herramienta de laboratorio (fase 2)")
         self.root.geometry("1280x820")
         self.root.minsize(980, 680)
 
@@ -53,16 +56,12 @@ class MainWindow(ttk.Frame):
         ttk.Button(btns, text="Copiar", command=self._copy_console).pack(fill="x", pady=(0, 4))
         ttk.Button(btns, text="Guardar", command=self._save_console).pack(fill="x")
 
-        # Tabs (phase 1 implements assistant; others are placeholders)
+        # Tabs (phase 2 implements assistant + QR reader)
         self.assistant = AssistantPanel(self.notebook, logger=logging.getLogger("lab_ui"))
         self.notebook.add(self.assistant, text="1. Asistente (QR)")
 
-        self.notebook.add(PlaceholderPanel(
-            self.notebook,
-            "2. Lector de QR (cámara / archivo)",
-            "Abrirá la cámara o cargará un QR/texto, validará el envelope (D201, 541B, 724 chars Base64) "
-            "y lo dejará listo para la validación con llave."
-        ), text="2. Lector QR")
+        self.qr_panel = QrPanel(self.notebook, logger=logging.getLogger("lab_ui"), state=self.state)
+        self.notebook.add(self.qr_panel, text="2. Lector QR")
 
         self.notebook.add(PlaceholderPanel(
             self.notebook,
