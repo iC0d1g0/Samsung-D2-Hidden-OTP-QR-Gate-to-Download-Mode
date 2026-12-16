@@ -11,6 +11,8 @@ from lab_ui.ui.placeholders import PlaceholderPanel
 from lab_ui.ui.qr_panel import QrPanel
 from lab_ui.ui.key_panel import KeyPanel
 from lab_ui.ui.odin_panel import OdinPanel
+from lab_ui.ui.crypto_panel import CryptoPanel
+from lab_ui.ui.server_panel import ServerPanel
 
 
 class MainWindow(ttk.Frame):
@@ -23,10 +25,10 @@ class MainWindow(ttk.Frame):
         self._build()
         self.logger = install_text_logger(self.console_text, name="lab_ui")
         log_banner(self.logger)
-        self.logger.info("Fase 4 cargada: asistente + QR + clave/OTP + extracción Odin/firmware. Pestañas 5-6 son placeholders.")
+        self.logger.info("Herramienta de laboratorio cargada (fases 1-6).")
 
     def _build(self) -> None:
-        self.root.title("D2 QR/OTP — Herramienta de laboratorio (fase 4)")
+        self.root.title("D2 QR/OTP — Herramienta de laboratorio")
         self.root.geometry("1280x820")
         self.root.minsize(980, 680)
 
@@ -72,19 +74,11 @@ class MainWindow(ttk.Frame):
         self.odin_panel = OdinPanel(self.notebook, logger=logging.getLogger("lab_ui"), state=self.state)
         self.notebook.add(self.odin_panel, text="4. Odin / Firmware")
 
-        self.notebook.add(PlaceholderPanel(
-            self.notebook,
-            "5. RSA laboratorio (derivar / simulación)",
-            "Derivación paso a paso con llave válida y simulación educativa de fuerza bruta "
-            "(RSA-4096 inviable) con contador/log y tope. No rompe retos reales."
-        ), text="5. RSA lab")
+        self.crypto_panel = CryptoPanel(self.notebook, logger=logging.getLogger("lab_ui"), state=self.state)
+        self.notebook.add(self.crypto_panel, text="5. RSA lab")
 
-        self.notebook.add(PlaceholderPanel(
-            self.notebook,
-            "6. Validar con server (por implementar)",
-            "Stub/mock: mostrará el payload (hash/fingerprint, sin secretos) y registrará que la "
-            "validación remota está pendiente de implementación."
-        ), text="6. Server")
+        self.server_panel = ServerPanel(self.notebook, logger=logging.getLogger("lab_ui"), state=self.state)
+        self.notebook.add(self.server_panel, text="6. Server")
 
     def _clear_console(self) -> None:
         self.console_text.configure(state="normal")

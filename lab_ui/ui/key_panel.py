@@ -127,6 +127,7 @@ class KeyPanel(ttk.Frame):
         self._private_key = key
         self._key_info = private_key_info(key, path)
         self.state.private_key_path = path
+        self.state.private_key_obj = key
         bits = self._key_info.get("bits")
         fp = self._key_info.get("public_spki_sha256")
         matches_fw = self._key_info.get("matches_documented_zzi8_firmware_public")
@@ -153,6 +154,7 @@ class KeyPanel(ttk.Frame):
         self._private_key = None
         self._key_info = {}
         self.state.private_key_path = ""
+        self.state.private_key_obj = None
         self.key_status.configure(text="Sin llave cargada.")
         self._set_text(self.key_meta, "Llave limpiada de memoria.")
         self.logger.info("Llave privada limpiada de la sesión.")
@@ -239,6 +241,7 @@ class KeyPanel(ttk.Frame):
         self._private_key = key
         self._key_info = private_key_info(key, "(demo-lab-generada-en-memoria)")
         self.state.private_key_path = "(demo-lab-generada-en-memoria)"
+        self.state.private_key_obj = key
         fp = self._key_info.get("public_spki_sha256")
         self.key_status.configure(text="Llave cargada: (demo laboratorio en memoria)")
         self._set_text(self.key_meta,
